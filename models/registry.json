@@ -1,0 +1,63 @@
+{
+  "updated_at": "2026-12-30T21:35:27.054689+00:00",
+  "models": {
+    "fraud_xgboost": {
+      "version": "v1.0.0",
+      "artifact_path": "models/artifacts/fraud_xgboost.joblib",
+      "features": [
+        "amount",
+        "log_amount",
+        "amount_to_baseline_ratio",
+        "tx_count_1h",
+        "tx_count_24h",
+        "amount_sum_24h",
+        "amount_zscore_sender",
+        "time_since_last_tx_mins",
+        "distance_from_home_km",
+        "geo_velocity_kmh",
+        "is_new_device",
+        "password_reset_recently",
+        "is_foreign_country",
+        "is_high_risk_channel",
+        "is_high_risk_merchant",
+        "hour_of_day",
+        "is_night_tx",
+        "account_age_days"
+      ],
+      "metrics": {
+        "roc_auc": 0.9998,
+        "pr_auc": 0.9925,
+        "precision": 0.9925,
+        "recall": 1.0,
+        "f1": 0.9962
+      },
+      "avg_realtime_latency_ms": 25.24,
+      "status": "champion"
+    },
+    "fraud_isoforest": {
+      "version": "v1.0.0",
+      "artifact_path": "models/artifacts/fraud_isoforest.joblib",
+      "features": [
+        "amount",
+        "log_amount",
+        "amount_to_baseline_ratio",
+        "tx_count_1h",
+        "tx_count_24h",
+        "amount_sum_24h",
+        "amount_zscore_sender",
+        "time_since_last_tx_mins",
+        "distance_from_home_km",
+        "geo_velocity_kmh",
+        "is_new_device",
+        "password_reset_recently",
+        "is_foreign_country",
+        "is_high_risk_channel",
+        "is_high_risk_merchant",
+        "hour_of_day",
+        "is_night_tx",
+        "account_age_days"
+      ],
+      "status": "champion"
+    }
+  }
+}
