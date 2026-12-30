@@ -1,0 +1,47 @@
+[
+  {
+    "entity_id": "WL-001",
+    "name": "Viktor Petrovich Volkov",
+    "aliases": ["Viktor Volkov", "V. P. Volkov"],
+    "category": "SANCTIONS",
+    "program": "OFAC-SYNTH",
+    "jurisdiction": "RU",
+    "risk_score": 1.0
+  },
+  {
+    "entity_id": "WL-002",
+    "name": "Aurelia Offshore Holdings Ltd",
+    "aliases": ["Aurelia Holdings", "Aurelia Shell Corp"],
+    "category": "SHELL_ENTITY",
+    "program": "AML-WATCH",
+    "jurisdiction": "VG",
+    "risk_score": 0.95
+  },
+  {
+    "entity_id": "WL-003",
+    "name": "Tariq Al-Mansoor",
+    "aliases": ["Tariq Mansoor", "T. Al Mansoor"],
+    "category": "PEP",
+    "program": "GLOBAL-PEP",
+    "jurisdiction": "AE",
+    "risk_score": 0.80
+  },
+  {
+    "entity_id": "WL-004",
+    "name": "Nexon Meridian Trading LLC",
+    "aliases": ["Nexon Meridian", "Meridian Trade LLC"],
+    "category": "SANCTIONS",
+    "program": "FATF-HIGH-RISK",
+    "jurisdiction": "PA",
+    "risk_score": 0.95
+  },
+  {
+    "entity_id": "WL-005",
+    "name": "Elena Rostova-Kessler",
+    "aliases": ["Elena Rostova", "E. Kessler"],
+    "category": "PEP",
+    "program": "EU-PEP",
+    "jurisdiction": "CY",
+    "risk_score": 0.75
+  }
+]

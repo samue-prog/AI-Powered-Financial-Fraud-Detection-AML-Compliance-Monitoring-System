@@ -1,0 +1,18 @@
+framl_weights:
+  fraud_ml_score: 0.30
+  anomaly_score: 0.15
+  account_takeover_score: 0.15
+  aml_typology_score: 0.20
+  graph_network_score: 0.12
+  kyc_sanctions_score: 0.08
+
+priority_tiers:
+  critical: 0.85
+  high: 0.70
+  medium: 0.45
+  low: 0.00
+
+false_positive_suppression:
+  trusted_tenure_days: 365
+  low_risk_kyc_discount: 0.08
+  dedup_window_minutes: 30

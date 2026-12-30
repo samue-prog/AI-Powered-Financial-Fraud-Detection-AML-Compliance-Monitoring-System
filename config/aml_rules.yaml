@@ -1,0 +1,36 @@
+structuring:
+  enabled: true
+  reporting_threshold: 10000.0
+  near_threshold_min: 8000.0
+  near_threshold_max: 9999.99
+  window_hours: 48
+  min_transaction_count: 3
+
+layering_rapid_movement:
+  enabled: true
+  window_minutes: 90
+  min_inbound_amount: 3000.0
+  outbound_ratio_threshold: 0.80
+
+circular_flow:
+  enabled: true
+  max_hop_length: 5
+  min_cycle_amount: 2000.0
+  lookback_hours: 72
+
+dormant_surge:
+  enabled: true
+  dormant_days_threshold: 60
+  surge_multiplier: 5.0
+
+sanctions_screening:
+  enabled: true
+  fuzzy_match_threshold: 85
+
+high_risk_jurisdictions:
+  - "KY"
+  - "VG"
+  - "PA"
+  - "SY"
+  - "KP"
+  - "IR"
