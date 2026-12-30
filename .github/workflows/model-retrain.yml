@@ -1,0 +1,41 @@
+name: FRAML Drift Check & Model Retrain
+
+on:
+  schedule:
+    - cron: "0 2 * * 0"   # Weekly on Sunday at 02:00 UTC
+  workflow_dispatch:
+
+jobs:
+  retrain-and-validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e . --no-deps
+
+      - name: Run Unit & Compliance Tests
+        run: pytest -v
+
+      - name: Generate Baseline Data (if missing) & Run Retrain Pipeline
+        run: |
+          if [ ! -f data/synthetic/transactions.csv ]; then
+            python scripts/generate_synthetic_data.py
+          fi
+          python -m src.continuous_learning.retrain_pipeline
+
+      - name: Upload Model Registry Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-registry-report
+          path: models/registry.json
