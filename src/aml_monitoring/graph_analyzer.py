@@ -1,7 +1,6 @@
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime, timedelta
-from itertools import islice
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Deque, Dict, List, Optional, Set, Tuple
 
 import networkx as nx
 from pydantic import BaseModel, Field
@@ -21,7 +20,7 @@ class GraphRiskResult(BaseModel):
 
 
 class AMLGraphAnalyzer:
-    """NetworkX transaction & device graph analyzer for circular rings and mule hubs."""
+    """High-throughput NetworkX graph analyzer with O(1) window pruning and bounded BFS."""
 
     def __init__(self, rules: Optional[Dict[str, Any]] = None) -> None:
         self.rules = rules or get_aml_rules()
@@ -32,36 +31,22 @@ class AMLGraphAnalyzer:
         self.lookback_hours: float = float(circ_cfg.get("lookback_hours", 72))
 
         self.graph = nx.DiGraph()
-        # Edge event queue for fast lookback pruning: (sender, receiver, timestamp, amount)
-        self._edge_events: List[Tuple[str, str, datetime, float]] = []
+        self._edge_events: Deque[Tuple[str, str, datetime, float]] = deque()
         self._device_to_accounts: Dict[str, Set[str]] = defaultdict(set)
         self._latest_ts: Optional[datetime] = None
 
     def _prune_expired(self, now: datetime) -> None:
         cutoff = now - timedelta(hours=self.lookback_hours)
-        if not self._edge_events or self._edge_events[0][2] >= cutoff:
-            return
-
-        # Rebuild graph edges from active window if oldest events expired
-        active = [ev for ev in self._edge_events if ev[2] >= cutoff]
-        if len(active) == len(self._edge_events):
-            return
-
-        self._edge_events = active
-        self.graph.clear()
-        for src, dst, ts, amt in active:
+        while self._edge_events and self._edge_events[0][2] < cutoff:
+            src, dst, _, amt = self._edge_events.popleft()
             if self.graph.has_edge(src, dst):
-                self.graph[src][dst]["total_amount"] += amt
-                self.graph[src][dst]["tx_count"] += 1
-                self.graph[src][dst]["last_seen"] = ts.isoformat()
-            else:
-                self.graph.add_edge(
-                    src,
-                    dst,
-                    total_amount=amt,
-                    tx_count=1,
-                    last_seen=ts.isoformat(),
-                )
+                self.graph[src][dst]["tx_count"] -= 1
+                self.graph[src][dst]["total_amount"] -= amt
+                if self.graph[src][dst]["tx_count"] <= 0:
+                    self.graph.remove_edge(src, dst)
+                    for node in (src, dst):
+                        if self.graph.has_node(node) and self.graph.degree(node) == 0:
+                            self.graph.remove_node(node)
 
     def ingest_transaction(self, tx: TransactionEvent) -> None:
         now = tx.timestamp
@@ -87,6 +72,32 @@ class AMLGraphAnalyzer:
         if tx.device_id and not tx.device_id.startswith("DEV-UNK-"):
             self._device_to_accounts[tx.device_id].add(tx.sender_id)
 
+    def _find_high_value_cycles(self, sender_id: str, receiver_id: str) -> List[List[str]]:
+        min_edge_amt = self.min_cycle_amount * 0.75
+        max_depth = max(1, self.max_hop_length - 1)
+        cycles: List[List[str]] = []
+
+        queue: Deque[Tuple[str, List[str]]] = deque([(receiver_id, [receiver_id])])
+        visited: Set[str] = {receiver_id}
+        edge_checks = 0
+
+        while queue and edge_checks < 400:
+            curr, path = queue.popleft()
+            if len(path) > max_depth:
+                continue
+            for nbr in self.graph.successors(curr):
+                edge_checks += 1
+                if self.graph[curr][nbr]["total_amount"] < min_edge_amt:
+                    continue
+                if nbr == sender_id:
+                    cycles.append([sender_id] + path + [sender_id])
+                    if len(cycles) >= 2:
+                        return cycles
+                elif nbr not in visited and len(path) < max_depth:
+                    visited.add(nbr)
+                    queue.append((nbr, path + [nbr]))
+        return cycles
+
     def analyze_transaction(self, tx: TransactionEvent) -> GraphRiskResult:
         self.ingest_transaction(tx)
 
@@ -96,7 +107,6 @@ class AMLGraphAnalyzer:
         cycle_detected = False
         is_mule_hub = False
 
-        # 1. Circular Flow Detection (A -> ... -> sender -> receiver -> ... -> A)
         if (
             self.cycle_enabled
             and tx.amount >= self.min_cycle_amount
@@ -104,37 +114,15 @@ class AMLGraphAnalyzer:
             and self.graph.has_node(tx.receiver_id)
             and self.graph.has_node(tx.sender_id)
         ):
-            if nx.has_path(self.graph, tx.receiver_id, tx.sender_id):
-                candidate_paths = islice(
-                    nx.all_simple_paths(
-                        self.graph,
-                        source=tx.receiver_id,
-                        target=tx.sender_id,
-                        cutoff=max(1, self.max_hop_length - 1),
-                    ),
-                    5,
+            cycles = self._find_high_value_cycles(tx.sender_id, tx.receiver_id)
+            if cycles:
+                cycle_detected = True
+                score += 0.65
+                reasons.append(
+                    f"Circular money flow detected ({len(cycles[0]) - 1}-hop ring: "
+                    f"{' -> '.join(cycles[0])})"
                 )
-                for path in candidate_paths:
-                    # Verify edges along return path carry meaningful value
-                    ring = [tx.sender_id] + list(path)
-                    edge_amounts = [
-                        self.graph[ring[i]][ring[i + 1]]["total_amount"]
-                        for i in range(len(ring) - 1)
-                    ]
-                    if min(edge_amounts) >= self.min_cycle_amount * 0.75:
-                        cycles.append(ring + [tx.sender_id])
-                        if len(cycles) >= 3:
-                            break
 
-                if cycles:
-                    cycle_detected = True
-                    score += 0.65
-                    reasons.append(
-                        f"Circular money flow detected ({len(cycles[0]) - 1}-hop ring: "
-                        f"{' -> '.join(cycles[0])})"
-                    )
-
-        # 2. Mule Hub Detection (high fan-in + fan-out within lookback window)
         for node in (tx.sender_id, tx.receiver_id):
             if self.graph.has_node(node):
                 in_deg = self.graph.in_degree(node)
@@ -147,7 +135,6 @@ class AMLGraphAnalyzer:
                     )
                     break
 
-        # 3. Shared Device Ring Detection
         shared_accounts = sorted(self._device_to_accounts.get(tx.device_id, set()))
         if len(shared_accounts) >= 2:
             score += 0.35
@@ -167,7 +154,6 @@ class AMLGraphAnalyzer:
         )
 
     def get_entity_subgraph(self, entity_id: str, radius: int = 2) -> Dict[str, Any]:
-        """Exports k-hop neighborhood around an entity for dashboard visualization."""
         if not self.graph.has_node(entity_id):
             return {"nodes": [], "edges": []}
 

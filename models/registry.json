@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-30T22:11:22.608428+00:00",
+  "updated_at": "2026-12-30T22:37:51.035983+00:00",
   "models": {
     "fraud_xgboost": {
-      "version": "v1.0.1",
-      "artifact_path": "/workspaces/AI-Powered-Financial-Fraud-Detection-AML-Compliance-Monitoring-System/models/artifacts/fraud_xgboost.joblib",
+      "version": "v1.0.0",
+      "artifact_path": "models/artifacts/fraud_xgboost.joblib",
       "features": [
         "amount",
         "log_amount",
@@ -26,12 +26,12 @@
       ],
       "metrics": {
         "roc_auc": 0.9998,
-        "pr_auc": 0.9925,
-        "precision": 0.9925,
+        "pr_auc": 0.9912,
+        "precision": 0.9912,
         "recall": 1.0,
-        "f1": 0.9962
+        "f1": 0.9956
       },
-      "feedback_rows_used": 0,
+      "avg_realtime_latency_ms": 79.93,
       "status": "champion"
     },
     "fraud_isoforest": {

@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field
 from rapidfuzz import fuzz
@@ -20,7 +20,7 @@ class SanctionsScreeningResult(BaseModel):
 
 
 class SanctionsScreener:
-    """Fuzzy sanctions, PEP, and shell-entity screener backed by watchlist JSON."""
+    """Fuzzy sanctions, PEP, and shell-entity screener with lookup caching."""
 
     def __init__(self, watchlist_path: Optional[Path] = None) -> None:
         self.watchlist_path = watchlist_path or settings.WATCHLIST_PATH
@@ -30,6 +30,7 @@ class SanctionsScreener:
         self.threshold: float = float(screening_cfg.get("fuzzy_match_threshold", 85))
         self.high_risk_jurisdictions = set(self.rules.get("high_risk_jurisdictions", []))
         self.watchlist: List[Dict[str, Any]] = self._load_watchlist()
+        self._cache: Dict[Tuple[str, Optional[str], Optional[str]], SanctionsScreeningResult] = {}
 
     def _load_watchlist(self) -> List[Dict[str, Any]]:
         if not self.watchlist_path.exists():
@@ -47,28 +48,31 @@ class SanctionsScreener:
         entity_id: Optional[str] = None,
         country: Optional[str] = None,
     ) -> SanctionsScreeningResult:
+        norm_query = self._normalize(entity_name or "")
+        country_key = country.upper() if country else None
+        cache_key = (norm_query, entity_id, country_key)
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+
         reasons: List[str] = []
-        high_risk_geo = bool(country and country.upper() in self.high_risk_jurisdictions)
+        high_risk_geo = bool(country_key and country_key in self.high_risk_jurisdictions)
         if high_risk_geo:
             reasons.append(f"Counterparty/transaction in high-risk jurisdiction ({country})")
 
         if not self.enabled or not self.watchlist:
-            score = 0.25 if high_risk_geo else 0.0
-            return SanctionsScreeningResult(
+            res = SanctionsScreeningResult(
                 is_hit=False,
-                sanctions_score=score,
+                sanctions_score=0.25 if high_risk_geo else 0.0,
                 high_risk_jurisdiction=high_risk_geo,
                 reasons=reasons,
             )
+            return res
 
         best_sim = 0.0
         best_entry: Optional[Dict[str, Any]] = None
         best_matched_label: Optional[str] = None
 
-        norm_query = self._normalize(entity_name or "")
-
         for entry in self.watchlist:
-            # Exact watchlist ID match
             if entity_id and entry.get("entity_id") == entity_id:
                 best_sim = 100.0
                 best_entry = entry
@@ -106,7 +110,7 @@ class SanctionsScreener:
         elif high_risk_geo:
             score = 0.25
 
-        return SanctionsScreeningResult(
+        result = SanctionsScreeningResult(
             is_hit=is_hit,
             sanctions_score=score,
             matched_entity_id=best_entry.get("entity_id") if is_hit and best_entry else None,
@@ -116,3 +120,6 @@ class SanctionsScreener:
             high_risk_jurisdiction=high_risk_geo,
             reasons=reasons,
         )
+        if len(self._cache) < 10000:
+            self._cache[cache_key] = result
+        return result

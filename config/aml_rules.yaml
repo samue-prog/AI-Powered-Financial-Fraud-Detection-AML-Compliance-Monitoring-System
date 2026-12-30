@@ -23,6 +23,24 @@ dormant_surge:
   dormant_days_threshold: 60
   surge_multiplier: 5.0
 
+scatter_gather:
+  enabled: true
+  window_hours: 6
+  min_unique_counterparties: 5
+  min_total_amount: 12000.0
+
+round_amount_splitting:
+  enabled: true
+  window_hours: 24
+  min_round_tx_count: 3
+  min_amount: 2000.0
+  round_unit: 500.0
+
+cross_border_velocity:
+  enabled: true
+  window_hours: 12
+  min_distinct_countries: 3
+
 sanctions_screening:
   enabled: true
   fuzzy_match_threshold: 85
