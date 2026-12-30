@@ -15,3 +15,8 @@ models/artifacts/*
 .DS_Store
 *.egg-info/
 *.db
+
+# Generated Outputs (keep .gitkeep)
+output/*
+!output/.gitkeep
+!output/*/.gitkeep
