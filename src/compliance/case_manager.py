@@ -166,9 +166,10 @@ class CaseManager:
             updated_at=now,
         )
 
-        with Session(self.engine) as session:
+        with Session(self.engine, expire_on_commit=False) as session:
             session.add(orm_obj)
             session.commit()
+            created_case = self._to_model(orm_obj)
 
         self.audit_logger.log_event(
             actor="SYSTEM_FRAML",
@@ -181,10 +182,10 @@ class CaseManager:
                 "adjusted_framl_score": alert.adjusted_framl_score,
             },
         )
-        return self._to_model(orm_obj)
+        return created_case
 
     def get_case(self, case_id: str) -> Optional[ComplianceCase]:
-        with Session(self.engine) as session:
+        with Session(self.engine, expire_on_commit=False) as session:
             row = session.execute(
                 select(ComplianceCaseORM).where(ComplianceCaseORM.case_id == case_id)
             ).scalar_one_or_none()
@@ -196,7 +197,7 @@ class CaseManager:
         priority: Optional[str] = None,
         limit: int = 100,
     ) -> List[ComplianceCase]:
-        with Session(self.engine) as session:
+        with Session(self.engine, expire_on_commit=False) as session:
             stmt = select(ComplianceCaseORM).order_by(ComplianceCaseORM.created_at.desc()).limit(limit)
             if status:
                 stmt = stmt.where(ComplianceCaseORM.status == status)
@@ -213,7 +214,7 @@ class CaseManager:
         notes: str = "",
     ) -> ComplianceCase:
         now = datetime.now(timezone.utc).isoformat()
-        with Session(self.engine) as session:
+        with Session(self.engine, expire_on_commit=False) as session:
             row = session.execute(
                 select(ComplianceCaseORM).where(ComplianceCaseORM.case_id == case_id)
             ).scalar_one_or_none()

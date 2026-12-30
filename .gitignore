@@ -14,3 +14,4 @@ models/artifacts/*
 .vscode/
 .DS_Store
 *.egg-info/
+*.db
